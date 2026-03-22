@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rocathon-db
+    environment:
+      POSTGRES_USER: rocathon
+      POSTGRES_PASSWORD: rocathon
+      POSTGRES_DB: rocathon
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
