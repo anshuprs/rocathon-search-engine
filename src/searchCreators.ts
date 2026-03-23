@@ -1,4 +1,3 @@
-// Hybrid search: combines semantic similarity with commerce performance.
 import logger from "./utils/logger";
 import pool from "./db/pool";
 import { embed } from "./embeddings";
@@ -7,14 +6,12 @@ import { BrandProfile, RankedCreator, CreatorMetrics } from "./types";
 const TOP_K = 50;
 const SEMANTIC_WEIGHT = 0.45;
 const PROJECTED_SCORE_WEIGHT = 0.55;
-const GMV_FLOOR = 100; // $100 minimum 30-day GMV
+const GMV_FLOOR = 100;
 
-// Normalize projected_score from [60, 100] to [0, 1].
 export function normalizeProjectedScore(score: number): number {
   return Math.max(0, Math.min(1, (score - 60) / 40));
 }
 
-// Penalize creators with GMV below floor (0 GMV → 0.1x, near-floor → ~0.5x).
 export function applyGmvConstraint(
   baseFinalScore: number,
   totalGmv30d: number
@@ -31,13 +28,14 @@ export async function searchCreators(
   query: string,
   brandProfile: BrandProfile
 ): Promise<RankedCreator[]> {
-  // Embed query enriched with brand context
   const enrichedQuery =
     query +
     " " +
-    brandProfile.description +
+    brandProfile.industries.join(" ") +
     " " +
-    (brandProfile.targetAudience ?? "");
+    (brandProfile.target_audience?.gender ?? "") +
+    " " +
+    (brandProfile.target_audience?.age_ranges?.join(" ") ?? "");
 
   logger.info(`Embedding query: "${enrichedQuery.slice(0, 80)}..."`);
 
@@ -49,7 +47,6 @@ export async function searchCreators(
     throw err;
   }
 
-  // Vector search: top 50 by cosine similarity
   const vectorStr = `[${queryEmbedding.join(",")}]`;
 
   let rows: any[];
@@ -76,7 +73,6 @@ export async function searchCreators(
 
   logger.info(`Retrieved ${rows.length} candidates from vector search`);
 
-  // Compute final_score with hybrid scoring + GMV constraint
   const ranked: RankedCreator[] = rows.map((row: any) => {
     const semanticScore: number = parseFloat(row.semantic_score);
     const projectedNorm = normalizeProjectedScore(row.projected_score);
@@ -105,12 +101,15 @@ export async function searchCreators(
       content_style_tags: row.content_style_tags,
       projected_score: row.projected_score,
       metrics,
-      semantic_score: Math.round(semanticScore * 10000) / 10000,
-      final_score: Math.round(finalScore * 10000) / 10000,
+      scores: {
+        semantic_score: Math.round(semanticScore * 10000) / 10000,
+        projected_score: row.projected_score,
+        final_score: Math.round(finalScore * 10000) / 10000,
+      },
     };
   });
 
-  ranked.sort((a, b) => b.final_score - a.final_score);
+  ranked.sort((a, b) => b.scores.final_score - a.scores.final_score);
 
   return ranked;
 }

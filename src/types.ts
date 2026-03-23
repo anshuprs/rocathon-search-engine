@@ -22,9 +22,13 @@ export interface Creator {
 }
 
 export interface BrandProfile {
-  name: string;
-  description: string;
-  targetAudience?: string;
+  id: string;
+  industries: string[];
+  target_audience: {
+    gender: string;
+    age_ranges: string[];
+  };
+  gmv: number;
 }
 
 export interface RankedCreator {
@@ -33,6 +37,9 @@ export interface RankedCreator {
   content_style_tags: string[];
   projected_score: number;
   metrics: CreatorMetrics;
-  semantic_score: number;
-  final_score: number;
+  scores: {
+    semantic_score: number;
+    projected_score: number;
+    final_score: number;
+  };
 }
